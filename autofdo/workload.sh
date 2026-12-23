@@ -20,7 +20,7 @@ echo "network download"
 curl -fsS -o /dev/null https://cdn.kernel.org/pub/linux/kernel/v7.x/linux-7.2.tar.xz
 echo "emerge, git, grep, xz"
 emerge -pe --usepkg=n @world >/dev/null 2>&1
-git -C "$HOME/src/media-player" log -p -n 1500 >/dev/null
+git -C "$HOME/src/apps/media-player" log -p -n 1500 >/dev/null
 grep -rc 'static' "$K/src/drivers/gpu" >/dev/null
 xz -6 -T0 -c "$K/bench-data/blob" >/dev/null
 echo "X text drawing"
