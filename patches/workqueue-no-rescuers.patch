@@ -1,0 +1,26 @@
+--- a/kernel/workqueue.c
++++ b/kernel/workqueue.c
+@@ -466,6 +466,14 @@
+ static bool wq_power_efficient = IS_ENABLED(CONFIG_WQ_POWER_EFFICIENT_DEFAULT);
+ module_param_named(power_efficient, wq_power_efficient, bool, 0444);
+ 
++/*
++ * workqueue.no_rescuers=1: no rescuer threads for WQ_MEM_RECLAIM workqueues
++ * (local patch, for a one-time low-memory boot). A rescuer only runs when new
++ * workers can't be created under memory pressure. Off by default.
++ */
++static bool wq_no_rescuers;
++module_param_named(no_rescuers, wq_no_rescuers, bool, 0444);
++
+ static unsigned int wq_cache_shard_size = 8;
+ module_param_named(cache_shard_size, wq_cache_shard_size, uint, 0444);
+ 
+@@ -5996,7 +6004,7 @@
+ 
+ 	lockdep_assert_held(&wq_pool_mutex);
+ 
+-	if (!(wq->flags & WQ_MEM_RECLAIM))
++	if (!(wq->flags & WQ_MEM_RECLAIM) || wq_no_rescuers)
+ 		return 0;
+ 
+ 	rescuer = alloc_worker(NUMA_NO_NODE);

@@ -1,0 +1,56 @@
+From: local
+Subject: [PATCH] wifi: rtw89: don't report CQM RSSI events without an RSSI sample
+
+The beacon filter C2H report carries the firmware's moving average of the
+beacon RSSI (MA). MA is 0 when the firmware has no sample yet, for example
+right after rtw89_fw_h2c_set_bcn_fltr_cfg() reprogrammed the filter
+following a beacon loss during a scan. The driver still converts it
+(0 - MAX_RSSI = -110 dBm) and passes it to ieee80211_cqm_rssi_notify(),
+NOTIFY reports always as a HIGH event.
+
+iwd uses the reported level, not the event type, so -110 dBm counts as a
+weak signal: it starts a roam scan, then retries every 60 s. On an
+RTL8922AE at -35 dBm this gave a full 98-channel scan every ~65 s, each
+one ~5 s without RX, and the missed beacons during each scan reset the
+average again, so it never stopped.
+
+Drop RSSI and NOTIFY reports with MA 0. Beacon loss handling is unchanged.
+
+Tested on RTL8922AE (firmware 0.35.80.3) with iwd 3.12: before, nl80211
+NOTIFY_CQM events with RSSI_LEVEL=-110 came every 10-40 s and after each
+(re)association.
+---
+--- a/drivers/net/wireless/realtek/rtw89/mac.c
++++ b/drivers/net/wireless/realtek/rtw89/mac.c
+@@ -5401,12 +5401,13 @@
+ 	enum nl80211_cqm_rssi_threshold_event nl_event;
+ 	const struct rtw89_c2h_mac_bcnfltr_rpt *c2h =
+ 		(const struct rtw89_c2h_mac_bcnfltr_rpt *)skb->data;
+-	u8 type, event, mac_id;
++	u8 type, event, mac_id, ma;
+ 	bool start_detect;
+ 	s8 sig;
+ 
+ 	type = le32_get_bits(c2h->w2, RTW89_C2H_MAC_BCNFLTR_RPT_W2_TYPE);
+-	sig = le32_get_bits(c2h->w2, RTW89_C2H_MAC_BCNFLTR_RPT_W2_MA) - MAX_RSSI;
++	ma = le32_get_bits(c2h->w2, RTW89_C2H_MAC_BCNFLTR_RPT_W2_MA);
++	sig = ma - MAX_RSSI;
+ 	event = le32_get_bits(c2h->w2, RTW89_C2H_MAC_BCNFLTR_RPT_W2_EVENT);
+ 	mac_id = le32_get_bits(c2h->w2, RTW89_C2H_MAC_BCNFLTR_RPT_W2_MACID);
+ 
+@@ -5445,6 +5446,15 @@
+ 		return;
+ 	}
+ 
++	/* An MA of 0 means the firmware has no RSSI sample yet, e.g. right
++	 * after the filter was reprogrammed on a beacon loss during a scan.
++	 * Passing it on reports -110 dBm, which userspace takes as a weak
++	 * signal and answers with roam scans, whose missed beacons reset the
++	 * average again.
++	 */
++	if (!ma)
++		return;
++
+ 	ieee80211_cqm_rssi_notify(vif, nl_event, sig, GFP_KERNEL);
+ }
+ 

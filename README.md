@@ -1,17 +1,25 @@
 # kernel-config
 
-A trimmed Linux kernel configuration (now mainline 7.3-rc7, built with Clang) for one laptop, the HP OmniBook 7 14-kh0xxx with a Ryzen AI 9 HX 475. Everything the laptop doesn't have or use is removed: Ethernet, other Wi-Fi vendors, SATA, TV tuners, Intel and SoundWire audio, debugging and tracing, hibernation, kexec, NUMA. Security modules and kernel hardening are removed too, on purpose. The GCC image was 8.4 MB instead of 19.1 MB (measured on 7.2.9: 136 MB more RAM available after boot); since b23 amdgpu and every firmware file the laptop loads are built in, so b29's image is 15.7 MB and no firmware package is installed. The scripts that made it are included, so each removal can be read and repeated on a newer kernel.
+A trimmed Linux kernel configuration (now mainline 7.4-rc3, built with Clang) for one laptop, the HP OmniBook 7 14-kh0xxx with a Ryzen AI 9 HX 475. Everything the laptop doesn't have or use is removed: Ethernet, other Wi-Fi vendors, SATA, TV tuners, Intel and SoundWire audio, debugging and tracing, hibernation, kexec, NUMA. Security modules and kernel hardening are removed too, on purpose. The GCC image was 8.4 MB instead of 19.1 MB (measured on 7.2.9: 136 MB more RAM available after boot); since b23 amdgpu and every firmware file the laptop loads are built in, so b36's image is 15.8 MB and no firmware package is installed (only the NPU's firmware is a separate file). The scripts that made it are included, so each removal can be read and repeated on a newer kernel.
 
-**Status:** the running kernel on the target laptop since 2026-10-18 (`7.3.0-rc7-min-b29`, Clang 23 ThinLTO `-O3` with AutoFDO, EFI stub, no initramfs), and the only kernel installed.
+**Status:** the running kernel on the target laptop since 2026-12-23 (`7.4.0-rc3-min-b36`, Clang 23 ThinLTO `-O3` with AutoFDO, EFI stub, no initramfs). The one before it, b35, stays installed as a spare for now.
 
 ![Terminal output on a dark background, two kernel boot lines. Original kernel: "Memory: 56913620K/58248588K available (23888K kernel code, 5137K rwdata, 10404K rodata, 3344K init, 5540K bss, 1297436K reserved)". This config: "Memory: 57052832K/58248588K available (14789K kernel code, 1867K rwdata, 5800K rodata, 1572K init, 3128K bss, 1173760K reserved)". Then the image sizes: 10826240 bytes for bzImage-min.efi and 19149312 bytes for the original bzImage.efi](docs/images/memory.png)
 
 ## Features
 
-- **`config-7.3.0-rc7-min-b29`:** the current full `.config` (Linux 7.3-rc7): 1564 options built in, 121 as modules, built with Clang 23 (ThinLTO, `-O3`, AutoFDO). The 7.2.10 b17/b19 configs and `changes-b19.sh` are the earlier GCC kernels; see History.
-- **`build-clang.sh`:** the build as used: mainline sources plus `patches/`, the b26 GCC config switched to Clang (`LLVM=1`) with ThinLTO, `-O3`, `AUTOFDO_CLANG`, `TRIM_UNUSED_KSYMS` and TCP BBR, the firmware built in. With a profile argument it builds the AutoFDO-optimized kernel.
-- **`patches/`:** `cs35l41-103c8f2e.patch` (the speakers' CS35L41 amplifier entries, not in mainline 7.3-rc7), `workqueue-one-idle-worker.patch` (each worker pool keeps 1 idle kworker instead of 2), `cachy-O3-kconfig.patch` (CachyOS's `CC_OPTIMIZE_FOR_PERFORMANCE_O3`), `clang-lto-O3.patch` (local: ThinLTO's backends otherwise run at ld.lld's default `--lto-O2`, so `-O3` only reached the pre-link step), and `cachy-poc-selector-v2.6.3.patch` (CachyOS's idle-CPU selector, tried in b28 and turned off in b29, see History).
-- **`autofdo/`:** `kernel.afdo`, the AutoFDO profile b29 was built with, and `workload.sh`, the load it was sampled under.
+- **`config-7.4.0-rc3-min-b36`:** the current full `.config` (Linux 7.4-rc3): 1559 options built in, 120 as modules, built with Clang 23 (ThinLTO, `-O3`, AutoFDO). `config-7.3.0-rc7-min-b29` is the first AutoFDO kernel; the 7.2.10 b17/b19 configs and `changes-b19.sh` are the earlier GCC kernels; see History.
+- **`build-clang.sh`:** builds b36: downloads the mainline sources, checks them, applies `patches/` and builds the config with Clang (`LLVM=1`) and the AutoFDO profile, the firmware built in.
+- **`patches/`**, used by b36:
+  - `cs35l41-103c8f2e-7.4-rc3.patch`: the speakers' CS35L41 amplifier entries, not in mainline. (`cs35l41-103c8f2e.patch` is the version for 7.3-rc7 and older.)
+  - `rtw89-cqm-no-sample.patch`: the Wi-Fi driver reported a signal of −110 dBm whenever the firmware had no reading yet, so iwd scanned all channels about once a minute (about 5 s without reception each time).
+  - `rtw89-rpq-64.patch`: a smaller Wi-Fi report ring (64 buffers instead of 256, 3 MiB less memory).
+  - `ip-idents-2048.patch`: the IPv4 ID table 16 KiB instead of 2 MiB.
+  - `workqueue-one-idle-worker.patch`: each worker pool keeps 1 idle kworker instead of 2.
+  - `workqueue-no-rescuers.patch`: the boot option `workqueue.no_rescuers=1` (59 fewer kernel threads; see Limits).
+  - `cachy-O3-kconfig.patch` (CachyOS's `CC_OPTIMIZE_FOR_PERFORMANCE_O3`) and `clang-lto-O3.patch` (local: ThinLTO's backends otherwise run at ld.lld's default `--lto-O2`, so `-O3` only reached the pre-link step).
+  - `cachy-poc-selector-v2.6.3.patch` (CachyOS's idle-CPU selector) is no longer used: tried in b28, off in b29, see History.
+- **`autofdo/`:** `kernel.afdo`, the AutoFDO profile all kernels since b29 were built with (sampled on 7.3-rc7), and `workload.sh`, the load it was sampled under.
 - **Fast on this CPU:** built for the native CPU (Zen 5), optimized for performance, 1000 Hz timer, lazy preemption, idle-only tickless, CPU vulnerability mitigations compiled out (see Limits).
 - **Boots without an initramfs:** the command line and the AMD CPU microcode are built into the image, and NVMe and XFS are built in, so the EFI firmware starts the kernel directly.
 - **`trim.sh`:** the non-security removals, grouped and commented (power and wakeups, unused subsystems, workqueue owners, GPU and NPU, audio, absent hardware, debug infrastructure).
@@ -20,7 +28,14 @@ A trimmed Linux kernel configuration (now mainline 7.3-rc7, built with Clang) fo
 
 ## How to install
 
-The current kernel (b29) is built by `build-clang.sh`: linux-7.2 plus the 7.3-rc7 patch and `patches/`, with Clang 23 (`LLVM=1`). Its paths are this laptop's work directories, so set `K`, `BASE`, `FW` and `KP` at the top first. `sh build-clang.sh` builds without a profile (b28), `sh build-clang.sh autofdo/kernel.afdo` builds b29.
+The current kernel (b36) is built by `build-clang.sh`. It needs Clang 23, about 3 GB in the work directory `K`, and the firmware files named in `CONFIG_EXTRA_FIRMWARE` in `FW`:
+
+```sh
+sh build-clang.sh --check                          # sources, patches and config only
+K=~/kernel-build FW=/lib/firmware sh build-clang.sh
+```
+
+Change the built-in command line first (see below). For the NPU, put `npu_7.sbin` from linux-firmware (`amdnpu/17f0_10/`) in `/lib/firmware/amdnpu/17f0_10/`, and turn the IOMMU on in the BIOS. Install with `make modules_install` and copy the image to the EFI partition; `install.sh` does that for the old GCC kernels only.
 
 The earlier GCC kernels (b19 and before) were built from gentoo-sources 7.2.10 with the speaker patch from [omnibook7-speakers](https://github.com/r3clusionn/omnibook7-speakers) in `/etc/portage/patches/sys-kernel/gentoo-sources/`.
 
@@ -35,7 +50,7 @@ doas sh /path/to/install.sh        # modules + EFI image, boots it once
 
 Before building, change the built-in command line (`CONFIG_CMDLINE`) to your root partition: it holds this laptop's `root=PARTUUID=…` and `rootfstype=xfs`. Also check `CONFIG_EXTRA_FIRMWARE`, which needs `amd-ucode/microcode_amd_fam1ah.bin` from linux-firmware.
 
-`install.sh` expects an EFI boot entry named `Gentoo-min` pointing at `\EFI\Gentoo\bzImage-min.efi`. Create it once with `efibootmgr`, or copy an existing entry with [efi-entry](https://github.com/r3clusionn/efi-entry), which also makes the one-time test entries the b23–b29 builds used. Make it the default only after the test boot works.
+`install.sh` expects an EFI boot entry named `Gentoo-min` pointing at `\EFI\Gentoo\bzImage-min.efi`. Create it once with `efibootmgr`, or copy an existing entry with [efi-entry](https://github.com/r3clusionn/efi-entry), which also makes the one-time test entries the builds since b23 used. Make it the default only after the test boot works.
 
 ## How to use
 
@@ -47,7 +62,7 @@ sh trim-security.sh .config       # only if you want the same security trade-off
 make olddefconfig
 ```
 
-Then compare with `config-7.2.10-gentoo-min-b19` for anything new. To go from a b17-style config to b19, run `sh changes-b19.sh <kernel source> .config`.
+Then compare with `config-7.4.0-rc3-min-b36` for anything new. To go from a b17-style config to b19, run `sh changes-b19.sh <kernel source> .config`.
 
 ## How it works
 
@@ -71,20 +86,26 @@ Then compare with `config-7.2.10-gentoo-min-b19` for anything new. To go from a 
 - **b23–b26:** amdgpu and the 33 drivers that stay loaded built in, every firmware file the laptop loads (GPU, microcode, Wi-Fi, Bluetooth, speakers, `regulatory.db`) in `CONFIG_EXTRA_FIRMWARE`, smaller hash tables, IOMMU and debugfs off, the workqueue patch. No firmware package is installed.
 - **b28:** the b26 config built with Clang 23: ThinLTO, `-O3` (with `--lto-O3`), `-march=native` (znver5), `TRIM_UNUSED_KSYMS`, TCP BBR as default, and CachyOS's POC selector for an A/B test. The POC selector made pipe ping-pong 30% slower for 1–2% elsewhere, so b29 turns it off.
 - **b29:** b28 built with an AutoFDO profile (`-fprofile-sample-use`, `-fsplit-machine-functions`, `--lto-sample-profile`), sampled with `perf record -b` on the branch event `cpu/event=0xc4/k` (Zen 5's 16-entry LBR, no libpfm needed) during a kernel build, file work, a download, emerge, git and X text drawing, plus 10 minutes of normal use, and converted with `llvm-profgen`.
+- **b30:** `BT_RFCOMM` as a module, for the microphone of Bluetooth headsets.
+- **b31** (7.4-rc1): the POC selector patch dropped, old display engines (`DRM_AMD_DC_DCE`) off.
+- **b32** (7.4-rc3): `ACPI_TAD` off; it caused ACPI errors at boot and the clock doesn't need it.
+- **b33:** less memory: the IP ID, Wi-Fi ring and no-rescuers patches, `VMAP_STACK` off, a smaller TCP port table, NVMe queues of 64.
+- **b35:** the Wi-Fi signal patch, `driver_async_probe=amdgpu` (about 0.15 s faster to the login prompt), the built-in microphone's drivers off. There is no b34.
+- **b36:** the microphone's drivers back, the NPU driver (`DRM_ACCEL_AMDXDNA`), `amd_iommu=off` removed because the NPU needs the IOMMU, `workqueue.no_rescuers=1` in the command line.
 
 ## Measurements
 
 b29 against b26 (GCC 16, `-O2`, no LTO), same power plan and on AC, median of 3–5 runs: scheduler messaging −10.6%, deleting a 1.8 GB tree −18%, execve −5.4%, fork −2.2%, a tinyconfig kernel build −0.5%, a bare `getppid` syscall +5% (1.6 ns), user-space work unchanged (±2%). The profile's own share (b29 against b28): messaging −5.3%, tree delete −14%. Suspend: S0i3 for 23.7 of 30 s on battery.
 
+Memory in use after boot with X, dwm and a terminal: 140.98 MiB on b33, 134.8 MiB on b35 with `workqueue.no_rescuers=1` (kernel stacks 6.3 to 4.7 MiB). Idle power and memory of b36 haven't been measured yet.
+
 The older measurements (GCC kernels):
-
-
 
 From the kernel's own boot messages and the image files (original kernel vs this config):
 
 | | Original | This config |
 |---|---|---|
-| EFI image | 19.1 MB | 10.8 MB (7.2.9), 10.7 MB (7.2.10 b17), 8.4 MB (7.2.10 b19), 15.7 MB (7.3-rc7 b29, amdgpu and firmware built in) |
+| EFI image | 19.1 MB | 10.8 MB (7.2.9), 10.7 MB (7.2.10 b17), 8.4 MB (7.2.10 b19), 15.7 MB (7.3-rc7 b29, amdgpu and firmware built in), 15.8 MB (7.4-rc3 b36) |
 | Kernel code | 23888 kB | 14789 kB |
 | Read-only data | 10404 kB | 5800 kB |
 | Reserved at boot | 1297436 kB | 1173760 kB |
@@ -92,6 +113,8 @@ From the kernel's own boot messages and the image files (original kernel vs this
 
 ## Verification
 
+- b36 (2026-12-23): checked after the first boot: NPU device and firmware, IOMMU, built-in microphone, both speaker amplifiers, touchpad, Wi-Fi, and no firmware, IOMMU or graphics errors in the kernel log. Speakers by ear and suspend weren't checked on this build.
+- `config-7.4.0-rc3-min-b36` is the config of that kernel, except for `CONFIG_EXTRA_FIRMWARE_DIR`. `build-clang.sh --check` gives the same config back.
 - `config-7.2.10-gentoo-min-b19` is identical to the running kernel's `/proc/config.gz`. Before building, a check confirmed that every module and driver in use on b17 is still built (122 checked).
 - Test boot of b19 (2026-10-16): Wi-Fi, Bluetooth radio and scan, camera picture, speakers and the PDM mic (a 1 kHz tone played on the speakers is picked up by the mic at −54 dB, against −110 dB in silence), s2idle suspend and RTC wake (24 s of a 30 s sleep in S0ix, Wi-Fi back about 1 s after resume), backlight, battery reporting. SSD reads are unchanged from b17 with the shorter NVMe queues (6558 vs 6562 MiB/s sequential, 3730 vs 3750 MiB/s 4 KiB random). 14.4 MB more memory is available at boot than on b17. Bluetooth audio, the headphone jack and the Fn keys weren't checked on this build.
 - Each stage was test-booted once through `BootNext` before replacing the previous one. The final config has been in daily use since: display and GPU (OpenGL games such as Minecraft, hardware video decoding), speakers, Wi-Fi, Bluetooth, and the power plans. The webcam and suspend haven't been checked specifically.
@@ -100,6 +123,7 @@ From the kernel's own boot messages and the image files (original kernel vs this
 
 - Made for one laptop: on other hardware it will lack drivers, and with the built-in root and no initramfs it won't boot until `CONFIG_CMDLINE` is changed.
 - The security removals and the compiled-out mitigations are deliberate trade-offs for a single-user laptop (no SELinux or AppArmor policies were in use), not general advice. Turn `CPU_MITIGATIONS` back on to get the mitigations back.
+- `workqueue.no_rescuers=1` removes the threads that guarantee progress when memory is so low that no new worker can start. With 64 GB that is a small risk; leave the option out if you have little memory.
 - Hibernation, kexec, BPF syscalls and tracing are off. Tools that need them (bpftrace, perf tracing) won't work.
 
 ## License

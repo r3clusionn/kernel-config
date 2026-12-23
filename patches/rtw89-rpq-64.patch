@@ -1,0 +1,27 @@
+--- a/drivers/net/wireless/realtek/rtw89/pci.h
++++ b/drivers/net/wireless/realtek/rtw89/pci.h
+@@ -1121,6 +1121,9 @@
+ 
+ #define RTW89_PCI_TXBD_NUM_MAX		256
+ #define RTW89_PCI_RXBD_NUM_MAX		256
++/* TX release reports (RPQ ring): 64 is the smallest ring the BE encoding
++ * allows; each buffer holds many reports (local patch) */
++#define RTW89_PCI_RPQ_BD_NUM		64
+ #define RTW89_PCI_TXWD_NUM_MAX		512
+ #define RTW89_PCI_TXWD_PAGE_SIZE	128
+ #define RTW89_PCI_ADDRINFO_MAX		4
+--- a/drivers/net/wireless/realtek/rtw89/pci.c
++++ b/drivers/net/wireless/realtek/rtw89/pci.c
+@@ -3792,9 +3792,9 @@
+ 	for (i = 0; i < RTW89_RXCH_NUM; i++) {
+ 		rx_ring = &rtwpci->rx.rings[i];
+ 
+-		ret = rtw89_pci_alloc_rx_ring(rtwdev, pdev, rx_ring,
+-					      desc_size, len, i,
+-					      head, dma);
++		ret = rtw89_pci_alloc_rx_ring(rtwdev, pdev, rx_ring, desc_size,
++					      i == RTW89_RXCH_RPQ ? RTW89_PCI_RPQ_BD_NUM : len,
++					      i, head, dma);
+ 		if (ret) {
+ 			rtw89_err(rtwdev, "failed to alloc rx ring %d\n", i);
+ 			goto err_free;

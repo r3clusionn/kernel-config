@@ -1,0 +1,21 @@
+--- a/net/ipv4/route.c
++++ b/net/ipv4/route.c
+@@ -3774,7 +3774,8 @@
+ 	void *idents_hash;
+ 	int cpu;
+ 
+-	/* For modern hosts, this will use 2 MB of memory */
++	/* 2048 buckets (16 KiB) instead of up to 256K (2 MB): IP IDs only matter
++	 * for fragmentable IPv4 packets (local patch) */
+ 	idents_hash = alloc_large_system_hash("IP idents",
+ 					      sizeof(*ip_idents) + sizeof(*ip_tstamps),
+ 					      0,
+@@ -3783,7 +3784,7 @@
+ 					      NULL,
+ 					      &ip_idents_mask,
+ 					      2048,
+-					      256*1024);
++					      2048);
+ 
+ 	ip_idents = idents_hash;
+ 
