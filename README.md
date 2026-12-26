@@ -1,17 +1,17 @@
 # kernel-config
 
-A trimmed Linux kernel configuration (now mainline 7.4-rc3, built with Clang) for one laptop, the HP OmniBook 7 14-kh0xxx with a Ryzen AI 9 HX 475. Everything the laptop doesn't have or use is removed: Ethernet, other Wi-Fi vendors, SATA, TV tuners, Intel and SoundWire audio, debugging and tracing, hibernation, kexec, NUMA. Security modules and kernel hardening are removed too, on purpose. The GCC image was 8.4 MB instead of 19.1 MB (measured on 7.2.9: 136 MB more RAM available after boot); since b23 amdgpu and every firmware file the laptop loads are built in, so b36's image is 15.8 MB and no firmware package is installed (only the NPU's firmware is a separate file). The scripts that made it are included, so each removal can be read and repeated on a newer kernel.
+A trimmed Linux kernel configuration (now mainline 7.4, built with Clang) for one laptop, the HP OmniBook 7 14-kh0xxx with a Ryzen AI 9 HX 475. Everything the laptop doesn't have or use is removed: Ethernet, other Wi-Fi vendors, SATA, TV tuners, Intel and SoundWire audio, debugging and tracing, hibernation, kexec, NUMA. Security modules and kernel hardening are removed too, on purpose. The GCC image was 8.4 MB instead of 19.1 MB (measured on 7.2.9: 136 MB more RAM available after boot); since b23 amdgpu and every firmware file the laptop loads are built in, so b37's image is 15.8 MB and no firmware package is installed (only the NPU's firmware is a separate file). The scripts that made it are included, so each removal can be read and repeated on a newer kernel.
 
-**Status:** the running kernel on the target laptop since 2026-12-23 (`7.4.0-rc3-min-b36`, Clang 23 ThinLTO `-O3` with AutoFDO, EFI stub, no initramfs). The one before it, b35, stays installed as a spare for now.
+**Status:** the running kernel on the target laptop since 2026-12-25 (`7.4.0-min-b37`, Clang 23 ThinLTO `-O3` with AutoFDO, EFI stub, no initramfs). The one before it, b36, stays installed as a spare for now.
 
 ![Terminal output on a dark background, two kernel boot lines. Original kernel: "Memory: 56913620K/58248588K available (23888K kernel code, 5137K rwdata, 10404K rodata, 3344K init, 5540K bss, 1297436K reserved)". This config: "Memory: 57052832K/58248588K available (14789K kernel code, 1867K rwdata, 5800K rodata, 1572K init, 3128K bss, 1173760K reserved)". Then the image sizes: 10826240 bytes for bzImage-min.efi and 19149312 bytes for the original bzImage.efi](docs/images/memory.png)
 
 ## Features
 
-- **`config-7.4.0-rc3-min-b36`:** the current full `.config` (Linux 7.4-rc3): 1559 options built in, 120 as modules, built with Clang 23 (ThinLTO, `-O3`, AutoFDO). `config-7.3.0-rc7-min-b29` is the first AutoFDO kernel; the 7.2.10 b17/b19 configs and `changes-b19.sh` are the earlier GCC kernels; see History.
-- **`build-clang.sh`:** builds b36: downloads the mainline sources, checks them, applies `patches/` and builds the config with Clang (`LLVM=1`) and the AutoFDO profile, the firmware built in.
-- **`patches/`**, used by b36:
-  - `cs35l41-103c8f2e-7.4-rc3.patch`: the speakers' CS35L41 amplifier entries, not in mainline. (`cs35l41-103c8f2e.patch` is the version for 7.3-rc7 and older.)
+- **`config-7.4.0-min-b37`:** the current full `.config` (Linux 7.4): 1559 options built in, 120 as modules, built with Clang 23 (ThinLTO, `-O3`, AutoFDO). `config-7.3.0-rc7-min-b29` is the first AutoFDO kernel; the 7.2.10 b17/b19 configs and `changes-b19.sh` are the earlier GCC kernels; see History.
+- **`build-clang.sh`:** builds b37: downloads the mainline sources, checks them, applies `patches/` and builds the config with Clang (`LLVM=1`) and the AutoFDO profile, the firmware built in.
+- **`patches/`**, used by b37:
+  - `cs35l41-103c8f2e-7.4.patch`: the speakers' CS35L41 amplifier entries, not in mainline. (`cs35l41-103c8f2e.patch` is the version for 7.3-rc7 and older.)
   - `rtw89-cqm-no-sample.patch`: the Wi-Fi driver reported a signal of −110 dBm whenever the firmware had no reading yet, so iwd scanned all channels about once a minute (about 5 s without reception each time).
   - `rtw89-rpq-64.patch`: a smaller Wi-Fi report ring (64 buffers instead of 256, 3 MiB less memory).
   - `ip-idents-2048.patch`: the IPv4 ID table 16 KiB instead of 2 MiB.
@@ -28,7 +28,7 @@ A trimmed Linux kernel configuration (now mainline 7.4-rc3, built with Clang) fo
 
 ## How to install
 
-The current kernel (b36) is built by `build-clang.sh`. It needs Clang 23, about 3 GB in the work directory `K`, and the firmware files named in `CONFIG_EXTRA_FIRMWARE` in `FW`:
+The current kernel (b37) is built by `build-clang.sh`. It needs Clang 23, about 3 GB in the work directory `K`, and the firmware files named in `CONFIG_EXTRA_FIRMWARE` in `FW`:
 
 ```sh
 sh build-clang.sh --check                          # sources, patches and config only
@@ -62,7 +62,7 @@ sh trim-security.sh .config       # only if you want the same security trade-off
 make olddefconfig
 ```
 
-Then compare with `config-7.4.0-rc3-min-b36` for anything new. To go from a b17-style config to b19, run `sh changes-b19.sh <kernel source> .config`.
+Then compare with `config-7.4.0-min-b37` for anything new. To go from a b17-style config to b19, run `sh changes-b19.sh <kernel source> .config`.
 
 ## How it works
 
@@ -92,12 +92,13 @@ Then compare with `config-7.4.0-rc3-min-b36` for anything new. To go from a b17-
 - **b33:** less memory: the IP ID, Wi-Fi ring and no-rescuers patches, `VMAP_STACK` off, a smaller TCP port table, NVMe queues of 64.
 - **b35:** the Wi-Fi signal patch, `driver_async_probe=amdgpu` (about 0.15 s faster to the login prompt), the built-in microphone's drivers off. There is no b34.
 - **b36:** the microphone's drivers back, the NPU driver (`DRM_ACCEL_AMDXDNA`), `amd_iommu=off` removed because the NPU needs the IOMMU, `workqueue.no_rescuers=1` in the command line.
+- **b37** (7.4): b36's options on the final 7.4 sources. The speaker patch is adjusted, because a line next to it changed after rc3.
 
 ## Measurements
 
 b29 against b26 (GCC 16, `-O2`, no LTO), same power plan and on AC, median of 3–5 runs: scheduler messaging −10.6%, deleting a 1.8 GB tree −18%, execve −5.4%, fork −2.2%, a tinyconfig kernel build −0.5%, a bare `getppid` syscall +5% (1.6 ns), user-space work unchanged (±2%). The profile's own share (b29 against b28): messaging −5.3%, tree delete −14%. Suspend: S0i3 for 23.7 of 30 s on battery.
 
-Memory in use after boot with X, dwm and a terminal: 140.98 MiB on b33, 134.8 MiB on b35 with `workqueue.no_rescuers=1` (kernel stacks 6.3 to 4.7 MiB). Idle power and memory of b36 haven't been measured yet.
+Memory in use after boot with X, dwm and a terminal: 140.98 MiB on b33, 134.8 MiB on b35 with `workqueue.no_rescuers=1` (kernel stacks 6.3 to 4.7 MiB). Idle power and memory of b36 and b37 haven't been measured yet.
 
 The older measurements (GCC kernels):
 
@@ -105,7 +106,7 @@ From the kernel's own boot messages and the image files (original kernel vs this
 
 | | Original | This config |
 |---|---|---|
-| EFI image | 19.1 MB | 10.8 MB (7.2.9), 10.7 MB (7.2.10 b17), 8.4 MB (7.2.10 b19), 15.7 MB (7.3-rc7 b29, amdgpu and firmware built in), 15.8 MB (7.4-rc3 b36) |
+| EFI image | 19.1 MB | 10.8 MB (7.2.9), 10.7 MB (7.2.10 b17), 8.4 MB (7.2.10 b19), 15.7 MB (7.3-rc7 b29, amdgpu and firmware built in), 15.8 MB (7.4-rc3 b36 and 7.4 b37) |
 | Kernel code | 23888 kB | 14789 kB |
 | Read-only data | 10404 kB | 5800 kB |
 | Reserved at boot | 1297436 kB | 1173760 kB |
@@ -113,8 +114,8 @@ From the kernel's own boot messages and the image files (original kernel vs this
 
 ## Verification
 
-- b36 (2026-12-23): checked after the first boot: NPU device and firmware, IOMMU, built-in microphone, both speaker amplifiers, touchpad, Wi-Fi, and no firmware, IOMMU or graphics errors in the kernel log. Speakers by ear and suspend weren't checked on this build.
-- `config-7.4.0-rc3-min-b36` is the config of that kernel, except for `CONFIG_EXTRA_FIRMWARE_DIR`. `build-clang.sh --check` gives the same config back.
+- b37 (2026-12-25) and b36 (2026-12-23): checked after the first boot: NPU device and firmware, IOMMU, built-in microphone, both speaker amplifiers, touchpad, Wi-Fi, and no firmware, IOMMU or graphics errors in the kernel log. Speakers by ear and suspend weren't checked on these builds.
+- `config-7.4.0-min-b37` is the config of that kernel, except for `CONFIG_EXTRA_FIRMWARE_DIR`. `build-clang.sh --check` gives the same config back.
 - `config-7.2.10-gentoo-min-b19` is identical to the running kernel's `/proc/config.gz`. Before building, a check confirmed that every module and driver in use on b17 is still built (122 checked).
 - Test boot of b19 (2026-10-16): Wi-Fi, Bluetooth radio and scan, camera picture, speakers and the PDM mic (a 1 kHz tone played on the speakers is picked up by the mic at −54 dB, against −110 dB in silence), s2idle suspend and RTC wake (24 s of a 30 s sleep in S0ix, Wi-Fi back about 1 s after resume), backlight, battery reporting. SSD reads are unchanged from b17 with the shorter NVMe queues (6558 vs 6562 MiB/s sequential, 3730 vs 3750 MiB/s 4 KiB random). 14.4 MB more memory is available at boot than on b17. Bluetooth audio, the headphone jack and the Fn keys weren't checked on this build.
 - Each stage was test-booted once through `BootNext` before replacing the previous one. The final config has been in daily use since: display and GPU (OpenGL games such as Minecraft, hardware video decoding), speakers, Wi-Fi, Bluetooth, and the power plans. The webcam and suspend haven't been checked specifically.
