@@ -2,7 +2,7 @@
 
 A trimmed Linux kernel configuration (now mainline 7.4, built with Clang) for one laptop, the HP OmniBook 7 14-kh0xxx with a Ryzen AI 9 HX 475. Everything the laptop doesn't have or use is removed: Ethernet, other Wi-Fi vendors, SATA, TV tuners, Intel and SoundWire audio, debugging and tracing, hibernation, kexec, NUMA. Security modules and kernel hardening are removed too, on purpose. The GCC image was 8.4 MB instead of 19.1 MB (measured on 7.2.9: 136 MB more RAM available after boot); since b23 amdgpu and every firmware file the laptop loads are built in, so b37's image is 15.8 MB and no firmware package is installed (only the NPU's firmware is a separate file). The scripts that made it are included, so each removal can be read and repeated on a newer kernel.
 
-**Status:** the running kernel on the target laptop since 2026-12-25 (`7.4.0-min-b37`, Clang 23 ThinLTO `-O3` with AutoFDO, EFI stub, no initramfs). The one before it, b36, stays installed as a spare for now.
+**Status:** the running kernel on the target laptop since 2026-12-25 (`7.4.0-min-b37`, Clang 23 ThinLTO `-O3` with AutoFDO, EFI stub, no initramfs). It's the only kernel installed.
 
 ![Terminal output on a dark background, two kernel boot lines. Original kernel: "Memory: 56913620K/58248588K available (23888K kernel code, 5137K rwdata, 10404K rodata, 3344K init, 5540K bss, 1297436K reserved)". This config: "Memory: 57052832K/58248588K available (14789K kernel code, 1867K rwdata, 5800K rodata, 1572K init, 3128K bss, 1173760K reserved)". Then the image sizes: 10826240 bytes for bzImage-min.efi and 19149312 bytes for the original bzImage.efi](docs/images/memory.png)
 
